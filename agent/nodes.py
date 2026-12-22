@@ -252,5 +252,22 @@ def submitter_node(state: PipelineState) -> dict[str, Any]:
 
 def tracker_node(state: PipelineState) -> dict[str, Any]:
     """Node 9: Record submission, compute follow-up dates."""
-    # Implemented in Phase 6
-    return {"tracker_info": {}}
+    from core.tracker import track_offer
+
+    offer_id = state.get("offer_id")
+    if not offer_id:
+        return {"tracker_info": {}}
+
+    t0 = time.time()
+    with get_session() as session:
+        offer = session.get(Offer, offer_id)
+        if not offer:
+            return {"tracker_info": {}}
+
+        tracker_info = track_offer(offer)
+
+        _log(session, f"apply_{offer_id}", "tracker", offer_id, "success",
+             f"Tracking: status={offer.status}, follow_up={tracker_info.get('follow_up_date')}",
+             time.time() - t0)
+
+    return {"tracker_info": tracker_info}

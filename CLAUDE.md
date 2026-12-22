@@ -17,6 +17,12 @@ PYTHONPATH=. python -m uv run python -m core.cli refresh
 # Match offers (requires .env with MISTRAL_API_KEY)
 PYTHONPATH=. python -m uv run python -m core.cli match
 
+# Daily tracker summary (deadline alerts, follow-ups)
+PYTHONPATH=. python -m uv run python -m core.cli tracker
+
+# Generate follow-up draft for a specific offer
+PYTHONPATH=. python -m uv run python -m core.cli tracker followup <offer_id>
+
 # Submit an approved offer (dry-run by default)
 PYTHONPATH=. python -m uv run python -m core.cli submit <offer_id>
 
@@ -41,7 +47,7 @@ phd-agent/
     main.py         # Entry point (st.navigation)
     helpers.py      # DB queries, file helpers, status updates
     components/     # Reusable UI components (pdf_viewer)
-    pages/          # dashboard, offer_detail, agent_logs
+    pages/          # dashboard, offer_detail, agent_logs, tracker
   agent/            # LangGraph graph + nodes
     graph.py        # 9-node StateGraph (refresh + application graphs)
     nodes.py        # Node functions for each pipeline step
@@ -56,6 +62,7 @@ phd-agent/
     matching.py     # TF-IDF similarity + LLM judge
     models.py       # SQLModel models (Offer, AgentLog)
     scout.py        # Scout node (API fetch + upsert)
+    tracker.py      # Submission tracking, follow-ups, deadline alerts
   data/cv/          # cv_saad_filali.tex (source), generated/ (adapted)
   data/profile.yaml # Interests, exclusions, form fields
   data/phd.db       # SQLite (auto-created)
@@ -92,3 +99,8 @@ Scout → Filter → Matcher → Researcher → Writer → Critic → Human → 
 - External-only offers (no online form) saved to `data/applications/{offer_id}/` as `needs_manual`
 - Daily submission cap enforced from profile.yaml `max_submissions_per_day`
 - CAPTCHA/login detection stops and returns `needs_manual`
+- ADUM (adum.fr) and theses.fr detected as external platforms → needs_manual
+- Phase 6: Tracker module with deadline alerts (7-day window), follow-up reminders (+10 days)
+- Daily summary: status counts, today's submissions, deadline alerts, overdue follow-ups
+- Follow-up draft generator produces polite French email template
+- Tracker Streamlit page with metrics, alerts, follow-up drafts, manual status updates

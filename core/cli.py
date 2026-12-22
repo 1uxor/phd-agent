@@ -235,6 +235,60 @@ def cmd_submit(offer_id: int) -> None:
             print(f"  Offer status updated to: {result.status}")
 
 
+def cmd_tracker() -> None:
+    """Show daily summary: status counts, deadline alerts, follow-up reminders."""
+    init_db()
+
+    from core.models import Offer
+    from core.tracker import generate_follow_up_draft, get_daily_summary
+
+    with get_session() as session:
+        summary = get_daily_summary(session)
+
+    print("=" * 60)
+    print(f"DAILY SUMMARY — {summary['date']}")
+    print("=" * 60)
+
+    print(f"\nTotal offers: {summary['total_offers']}")
+    print(f"Today's submissions: {summary['today_submissions']}")
+    print("\nStatus breakdown:")
+    for status, count in sorted(summary["status_counts"].items(), key=lambda x: -x[1]):
+        print(f"  {status:>20}: {count}")
+
+    if summary["alerts"]:
+        print(f"\nDEADLINE ALERTS ({summary['deadline_alerts']} offers):")
+        for alert in summary["alerts"]:
+            urgent = " URGENT" if alert["urgent"] else ""
+            print(f"  [{alert['days_left']}d left{urgent}] {alert['title'][:60]}")
+            print(f"    Status: {alert['status']} | Deadline: {alert['deadline']}")
+
+    if summary["follow_ups"]:
+        print(f"\nFOLLOW-UP DUE ({summary['follow_ups_due']}):")
+        for fu in summary["follow_ups"]:
+            print(f"  [{fu['days_overdue']}d overdue] {fu['title'][:60]}")
+            print(f"    Supervisor: {fu['supervisor']} | Submitted: {fu['submitted']}")
+
+    if not summary["alerts"] and not summary["follow_ups"]:
+        print("\nNo urgent actions needed.")
+
+    # Generate follow-up draft if requested
+    if len(sys.argv) > 2 and sys.argv[2] == "followup":
+        if len(sys.argv) < 4:
+            print("\nUsage: python -m core.cli tracker followup <offer_id>")
+            return
+        offer_id = int(sys.argv[3])
+        with get_session() as session:
+            offer = session.get(Offer, offer_id)
+            if offer:
+                draft = generate_follow_up_draft(offer)
+                print(f"\n{'='*60}")
+                print(f"FOLLOW-UP DRAFT (offer {offer_id})")
+                print(f"{'='*60}")
+                print(draft)
+            else:
+                print(f"\nOffer {offer_id} not found.")
+
+
 def cmd_graph() -> None:
     """Print the Mermaid graph diagram."""
     from agent.graph import build_full_graph
@@ -246,7 +300,7 @@ def cmd_graph() -> None:
 def main() -> None:
     if len(sys.argv) < 2:
         print("Usage: python -m core.cli <command>")
-        print("Commands: refresh, match, apply <offer_id>, submit <offer_id>, codegen, graph, probe")
+        print("Commands: refresh, match, apply <offer_id>, submit <offer_id>, tracker, codegen, graph, probe")
         sys.exit(1)
 
     command = sys.argv[1]
@@ -264,6 +318,8 @@ def main() -> None:
             print("Usage: python -m core.cli submit <offer_id>")
             sys.exit(1)
         cmd_submit(int(sys.argv[2]))
+    elif command == "tracker":
+        cmd_tracker()
     elif command == "graph":
         cmd_graph()
     elif command == "codegen":
