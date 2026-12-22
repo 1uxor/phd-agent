@@ -196,6 +196,45 @@ def cmd_apply(offer_id: int) -> None:
         print(f"\nResults saved to {results_path}")
 
 
+def cmd_submit(offer_id: int) -> None:
+    """Run Submitter for a single approved offer (dry-run by default)."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    init_db()
+
+    from core.models import Offer
+    from core.submitter import submit_offer
+
+    with get_session() as session:
+        offer = session.get(Offer, offer_id)
+        if not offer:
+            print(f"Offer {offer_id} not found in database.")
+            sys.exit(1)
+
+        print("=" * 60)
+        print(f"SUBMIT: {offer.these_titre_anglais or offer.these_titre}")
+        print(f"Status: {offer.status} | Online: {offer.candidature_en_ligne_possible}")
+        print("=" * 60)
+
+        t0 = time.time()
+        result = submit_offer(offer)
+        elapsed = time.time() - t0
+
+        print(f"\nResult: {result.status} ({elapsed:.1f}s)")
+        print(f"  Message: {result.message}")
+        if result.screenshot_before:
+            print(f"  Screenshot (before): {result.screenshot_before}")
+        if result.screenshot_after:
+            print(f"  Screenshot (after):  {result.screenshot_after}")
+
+        # Update offer status in DB
+        if result.status in ("submitted", "needs_manual", "submit_failed"):
+            offer.status = result.status
+            session.commit()
+            print(f"  Offer status updated to: {result.status}")
+
+
 def cmd_graph() -> None:
     """Print the Mermaid graph diagram."""
     from agent.graph import build_full_graph
@@ -207,7 +246,7 @@ def cmd_graph() -> None:
 def main() -> None:
     if len(sys.argv) < 2:
         print("Usage: python -m core.cli <command>")
-        print("Commands: refresh, match, apply <offer_id>, graph, probe")
+        print("Commands: refresh, match, apply <offer_id>, submit <offer_id>, codegen, graph, probe")
         sys.exit(1)
 
     command = sys.argv[1]
@@ -220,8 +259,23 @@ def main() -> None:
             print("Usage: python -m core.cli apply <offer_id>")
             sys.exit(1)
         cmd_apply(int(sys.argv[2]))
+    elif command == "submit":
+        if len(sys.argv) < 3:
+            print("Usage: python -m core.cli submit <offer_id>")
+            sys.exit(1)
+        cmd_submit(int(sys.argv[2]))
     elif command == "graph":
         cmd_graph()
+    elif command == "codegen":
+        import subprocess
+
+        url = sys.argv[2] if len(sys.argv) > 2 else "https://app.doctorat.gouv.fr"
+        print(f"Launching Playwright codegen for: {url}")
+        print("Navigate to an offer page, find the contact form, and note the selectors.")
+        subprocess.run(
+            ["python", "-m", "uv", "run", "playwright", "codegen", url],
+            check=False,
+        )
     elif command == "probe":
         from scripts.probe_api import main as probe_main
 

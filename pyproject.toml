@@ -13,6 +13,7 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.2.0",
     "mistralai>=3.12.0",
     "openai>=3.74.1",
+    "playwright>=1.49.0",
     "pydantic>=2.14.4",
     "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
@@ -20,6 +21,7 @@ dependencies = [
     "ruff>=0.17.8",
     "scikit-learn>=1.9.1",
     "sqlmodel>=0.0.51",
+    "streamlit>=1.45.0",
     "tenacity>=9.2.1",
 ]
 
@@ -39,3 +41,4 @@ ignore = ["RUF012", "SIM102", "PLW1510"]
 [tool.ruff.lint.per-file-ignores]
 "core/matching.py" = ["BLE001"]
 "core/researcher.py" = ["BLE001", "S110"]
+"core/submitter.py" = ["BLE001", "S110"]

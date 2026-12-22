@@ -213,12 +213,40 @@ def human_approval_node(state: PipelineState) -> dict[str, Any]:
 
 def submitter_node(state: PipelineState) -> dict[str, Any]:
     """Node 8: Submit application via Playwright (dry-run by default)."""
-    # Implemented in Phase 5
+    from core.submitter import submit_offer
+
+    offer_id = state.get("offer_id")
     if not state.get("approved"):
         return {"submission_status": "skipped_not_approved"}
+
+    if not offer_id:
+        return {"submission_status": "submit_failed", "submission_screenshot": ""}
+
+    t0 = time.time()
+    with get_session() as session:
+        offer = session.get(Offer, offer_id)
+        if not offer:
+            return {"submission_status": "submit_failed", "submission_screenshot": ""}
+
+        result = submit_offer(offer)
+
+        # Update offer status
+        if result.status in ("submitted", "dry_run_success"):
+            offer.status = "submitted" if result.status == "submitted" else offer.status
+        elif result.status == "needs_manual":
+            offer.status = "needs_manual"
+        elif result.status == "submit_failed":
+            offer.status = "submit_failed"
+        session.commit()
+
+        _log(session, f"apply_{offer_id}", "submitter", offer_id,
+             "success" if result.status in ("submitted", "dry_run_success") else "error",
+             result.message,
+             time.time() - t0)
+
     return {
-        "submission_status": "pending",
-        "submission_screenshot": "",
+        "submission_status": result.status,
+        "submission_screenshot": result.screenshot_before,
     }
 
 
