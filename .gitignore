@@ -21,5 +21,13 @@ data/applications/
 # Tools
 .ruff_cache/
 
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
 # Prompt references
 MEGA_PROMPT_claude_code.md
