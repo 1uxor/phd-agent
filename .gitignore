@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+
+# Data (local only)
+data/phd.db
+data/raw/
+data/cv/generated/
+data/applications/
+
+# Tools
+.ruff_cache/
+
+# Prompt references
+MEGA_PROMPT_claude_code.md
