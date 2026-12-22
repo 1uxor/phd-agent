@@ -1,0 +1,135 @@
+% =====================================================================
+%  CV - Saad Filali (PhD applications)
+%  Compile:  pdflatex cv_saad_filali.tex   (or: latexmk -pdf)
+%  Structure: every section sits between  % <<SECTION:name>>  and
+%  % <</SECTION:name>>  markers so a script/agent can swap the content
+%  of one section (e.g. Research Profile, project order) per offer.
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,top=0.8cm,bottom=0.8cm,left=1.1cm,right=1.1cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{1F3A5F}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+% Section titles: small caps, accent colour, rule underneath
+\titleformat{\section}{\large\scshape\bfseries\color{accent}}{}{0em}{}[\vspace{-6pt}\color{accent}\rule{\linewidth}{0.6pt}]
+\titlespacing*{\section}{0pt}{2pt}{1pt}
+
+\setlist[itemize]{leftmargin=1.2em,itemsep=0pt,topsep=1pt,parsep=0pt,label=\textbullet}
+
+% \entry{Role}{Organisation, Place}{Dates}{Mode}
+\newcommand{\entry}[4]{%
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    \textbf{#1}, #2 & \textbf{#3} \small\textit{(#4)}\\
+  \end{tabularx}\par\vspace{-1pt}}
+
+% \edu{Degree, School}{Dates}
+\newcommand{\edu}[2]{%
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    #1 & \textbf{#2}\\
+  \end{tabularx}\vspace{-4pt}}
+
+\begin{document}
+\fontsize{9.6pt}{11.4pt}\selectfont
+
+% <<SECTION:header>>
+\begin{center}
+  {\Huge\scshape\bfseries\color{accent} Saad Filali}\\[1pt]
+  {\large AI, Machine Learning, and Data Science Research Candidate}\\[1pt]
+  \small
+  \href{mailto:saadfilali410@gmail.com}{saadfilali410@gmail.com} \enspace|\enspace
+  +33 7 43 05 24 24 \enspace|\enspace
+  France \enspace|\enspace
+  \href{https://www.linkedin.com/in/saadfilali1}{linkedin.com/in/saadfilali1}
+\end{center}
+\vspace{-6pt}
+% <</SECTION:header>>
+
+% <<SECTION:profile>>
+\section{Research Profile}
+Engineering student in Computer Science specializing in Data Science, Artificial Intelligence, and Data Engineering, currently conducting a research internship at LITIS -- INSA Rouen. My interests include Natural Language Processing, Large Language Models, Agentic AI, Retrieval-Augmented Generation, multimodal learning, image analysis, knowledge graphs, information retrieval, and low-resource language processing. I have experience developing data pipelines, RAG-based systems, and AI applications for text, images, audio, and scanned documents, and I am seeking PhD and research opportunities in AI, Machine Learning, and Data Science.
+% <</SECTION:profile>>
+
+% <<SECTION:experience>>
+\section{Research and Professional Experience}
+\entry{Research Engineer Intern}{LITIS -- INSA Rouen, France}{03/2026 -- Present}{On-site}
+\begin{itemize}
+  \item Contributed to a research project on the fine-tuning of a language model for Norman, a minority low-resource language characterized by limited data availability and strong dialectal variation.
+  \item Developed and improved a multimodal data processing workflow for text, audio, and scanned PDF documents to prepare structured corpora for RAG-based retrieval and language model training.
+  \item Explored data enrichment, corpus preparation, and model adaptation strategies to help the model generate and answer in Norman despite the scarcity of training data.
+\end{itemize}
+
+\entry{AI Engineering Intern}{ALTEN, Fès, Morocco}{02/2026 -- 03/2026}{On-site}
+\begin{itemize}
+  \item Contributed to the development of an internal conversational assistant based on a RAG architecture. Worked on the integration of Python backend services, React frontend components, and deployment in Azure environments.
+  \item Improved answer relevance by optimizing domain-based routing and information retrieval quality. Gained experience in bridging research-oriented LLM workflows with production-oriented system integration.
+\end{itemize}
+
+\entry{AI Engineering Intern}{EXPERIO, Casablanca, Morocco}{07/2025 -- 08/2025}{Hybrid}
+\begin{itemize}
+  \item Developed an accounting assistance chatbot based on Gemini and RAG to automate responses and facilitate access to business knowledge.
+  \item Implemented conversation persistence mechanisms to improve continuity, context retention, and user interaction quality.
+  \item Contributed to applied AI development at the intersection of LLMs, retrieval systems, and domain-specific knowledge support.
+\end{itemize}
+
+\entry{Data Scientist Intern}{Technocolabs Softwares}{10/2024 -- 01/2025}{Remote (India)}
+\begin{itemize}
+  \item Developed a delivery optimization model aimed at reducing delays and improving operational efficiency.
+  \item Exposed the solution through a Flask API for integration into a broader application environment.
+  \item Applied data science techniques to a real-world optimization problem with operational impact.
+\end{itemize}
+
+\entry{Web Development Intern}{Centre Hospital Al Ghassani, Fès, Morocco}{07/2024 -- 08/2024}{Hybrid}
+\begin{itemize}
+  \item Contributed to the development of a hospital management web application covering appointments, patient records, and medical files. Participated in both backend and frontend development according to functional requirements.
+  \item Built experience in full-stack software development in a healthcare-related context.
+\end{itemize}
+% <</SECTION:experience>>
+
+% <<SECTION:projects>>
+\section{Projects}
+\textbf{Fake News Detection System} -- \textit{Research problem:} detecting manipulated or misleading online content using both text and image information.
+\begin{itemize}
+  \item \textbf{Methodology:} Developed a multimodal detection system combining text analysis and image processing; applied NLP and machine learning / deep learning methods for classification.
+  \item \textbf{Tools:} PyTorch, TensorFlow, Scikit-learn, NLP methods, computer vision workflows.
+  \item \textbf{Contribution:} Built a classification-oriented AI system for misinformation detection using multimodal signals.
+\end{itemize}
+% <</SECTION:projects>>
+
+% <<SECTION:skills>>
+\section{Technical Skills}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+  \textbf{Programming \& Data Science:} & Python, R, SQL, Java, NumPy, Pandas, Scikit-learn, TensorFlow, PyTorch, BeautifulSoup\\
+  \textbf{AI \& NLP:} & Hugging Face, Transformers, LangChain, LangGraph, Retrieval-Augmented Generation (RAG), NLP pipelines, CrewAI, MCP, n8n\\
+  \textbf{Data Engineering \& Big Data:} & Apache Airflow, Apache Kafka, Hadoop, Hive, Talend, Databricks, SSAS\\
+  \textbf{Databases:} & PostgreSQL, MySQL, MongoDB, Oracle\\
+  \textbf{Visualization:} & Power BI, Matplotlib, Seaborn, Tableau\\
+  \textbf{Cloud, DevOps \& Practices:} & Azure, GCP, Docker, Git, MLOps, CI/CD, unit testing, integration testing\\
+  \textbf{Research \& Transferable:} & Analytical thinking, adaptability, teamwork, fast learning, problem solving, research, technical writing\\
+  \textbf{Languages:} & French (B2), English (B2), Arabic (fluent)\\
+\end{tabularx}
+% <</SECTION:skills>>
+
+% <<SECTION:education>>
+\section{Education}
+\edu{\textbf{Engineering Degree in Computer Science}, École Nationale des Sciences Appliquées de Fès (ENSA Fès), Morocco}{2023 -- 2026}
+\edu{\textbf{Preparatory Classes -- Mathematics and Physics (MP)}, AL Cachy}{2021 -- 2023}
+% <</SECTION:education>>
+
+% <<SECTION:certifications>>
+\section{Certifications}
+IBM Data Science Professional Certificate \enspace\textbullet\enspace Machine Learning Specialization -- DeepLearning.AI
+% <</SECTION:certifications>>
+
+\end{document}

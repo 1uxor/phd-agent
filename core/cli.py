@@ -1,0 +1,235 @@
+"""CLI entry point: uv run python -m core.cli <command>"""
+
+from __future__ import annotations
+
+import sys
+import time
+
+from core.db import get_session, init_db
+from core.filter import filter_offers
+from core.scout import scout
+
+
+def cmd_refresh() -> None:
+    """Run Scout + Filter pipeline."""
+    init_db()
+
+    print("=" * 60)
+    print("SCOUT: Fetching offers from doctorat.gouv.fr")
+    print("=" * 60)
+
+    t0 = time.time()
+    with get_session() as session:
+        scout_stats = scout(session)
+    t1 = time.time()
+
+    print(f"\nScout done in {t1 - t0:.1f}s")
+    print(f"  Total fetched: {scout_stats['total_fetched']}")
+    print(f"  New:           {scout_stats['new']}")
+    print(f"  Updated:       {scout_stats['updated']}")
+    print(f"  Unchanged:     {scout_stats['unchanged']}")
+
+    print("\n" + "=" * 60)
+    print("FILTER: Applying eligibility rules")
+    print("=" * 60)
+
+    t2 = time.time()
+    with get_session() as session:
+        filter_stats = filter_offers(session)
+    t3 = time.time()
+
+    print(f"\nFilter done in {t3 - t2:.1f}s")
+    print(f"  Total checked: {filter_stats['total']}")
+    print(f"  Eligible:      {filter_stats['eligible']}")
+    print(f"  Filtered out:  {filter_stats['filtered_out']}")
+
+    if filter_stats["reasons"]:
+        print("\n  Exclusion reasons:")
+        for reason, count in sorted(filter_stats["reasons"].items(), key=lambda x: -x[1]):
+            print(f"    {count:>4}  {reason}")
+
+    print(f"\nTotal time: {t3 - t0:.1f}s")
+
+
+def cmd_match() -> None:
+    """Run Matcher on eligible offers (requires MISTRAL_API_KEY in .env)."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    init_db()
+
+    from core.matching import match_offers
+
+    print("=" * 60)
+    print("MATCHER: Embedding similarity + LLM judge")
+    print("=" * 60)
+
+    t0 = time.time()
+    with get_session() as session:
+        stats = match_offers(session)
+    t1 = time.time()
+
+    print(f"\nMatcher done in {t1 - t0:.1f}s")
+    print(f"  Total eligible: {stats['total_eligible']}")
+    print(f"  Judged (top):   {stats.get('judged', 0)}")
+    print(f"  Matched:        {stats['matched']}")
+    print(f"  Low match:      {stats['low_match']}")
+
+    top = stats.get("top_matches", [])
+    if top:
+        print(f"\n{'='*60}")
+        print(f"TOP {min(15, len(top))} MATCHES")
+        print(f"{'='*60}")
+        for i, m in enumerate(top[:15]):
+            score_bar = "#" * (m["score"] // 5) + "." * (20 - m["score"] // 5)
+            print(f"\n  {i + 1:>2}. [{m['score']:>3}] [{score_bar}]")
+            print(f"      {m['title']}")
+            print(f"      Lab: {m['lab'] or 'N/A'} | City: {m['city'] or 'N/A'}")
+            print(f"      TF-IDF sim: {m.get('tfidf_similarity', m.get('embed_similarity', 0)):.3f}")
+            print(f"      Pitch: {m['pitch']}")
+            if m["gaps"]:
+                print(f"      Gaps: {', '.join(m['gaps'][:3])}")
+
+
+def cmd_apply(offer_id: int) -> None:
+    """Run Researcher + Writer + Critic for a single offer."""
+    import json
+
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    init_db()
+
+    from core.critic import critique_package
+    from core.models import Offer
+    from core.researcher import research_supervisor
+    from core.writer import write_application_package
+
+    with get_session() as session:
+        offer = session.get(Offer, offer_id)
+        if not offer:
+            print(f"Offer {offer_id} not found in database.")
+            sys.exit(1)
+
+        print("=" * 60)
+        print(f"APPLY: {offer.these_titre_anglais or offer.these_titre}")
+        print(f"Lab: {offer.unite_recherche_libelle} | City: {offer.etablissement_ville}")
+        print("=" * 60)
+
+        # Step 1: Researcher
+        print("\n[1/3] RESEARCHER")
+        t0 = time.time()
+        research = research_supervisor(offer)
+        print(f"  Done in {time.time() - t0:.1f}s")
+        print(f"\n  Brief:\n  {research['brief']}\n")
+
+        # Step 2: Writer (with Critic loop)
+        max_loops = 3
+        critic_feedback = ""
+
+        for loop in range(max_loops):
+            print(f"\n[2/3] WRITER (loop {loop + 1}/{max_loops})")
+            t1 = time.time()
+            package = write_application_package(offer, research["brief"], critic_feedback)
+            print(f"  Done in {time.time() - t1:.1f}s")
+            print(f"  CV PDF:      {package['cv_pdf_path']}")
+            print(f"  Aptitude PDF: {package['aptitude_pdf_path']}")
+            print(f"  Message ({len(package['motivation_message'].split())} words):")
+            print(f"  {package['motivation_message'][:300]}...")
+
+            # Step 3: Critic
+            print(f"\n[3/3] CRITIC (loop {loop + 1}/{max_loops})")
+            t2 = time.time()
+            critic_result = critique_package(
+                offer=offer,
+                cv_tex=package["cv_tex"],
+                cv_pdf_path=package["cv_pdf_path"],
+                aptitude_pdf_path=package["aptitude_pdf_path"],
+                motivation_message=package["motivation_message"],
+                researcher_brief=research["brief"],
+            )
+            print(f"  Done in {time.time() - t2:.1f}s")
+
+            if critic_result["pass"]:
+                print("\n  CRITIC: PASS")
+                offer.status = "to_approve"
+                session.commit()
+                break
+
+            print(f"\n  CRITIC: FAIL ({len(critic_result['issues'])} issues)")
+            for issue in critic_result["issues"]:
+                print(f"    - {issue}")
+
+            if loop < max_loops - 1:
+                critic_feedback = "; ".join(critic_result["issues"])
+                print("  Sending feedback to Writer for retry...")
+            else:
+                print("  Max loops reached. Marking as needs_manual.")
+                offer.status = "needs_manual"
+                session.commit()
+
+        # Show diff summary
+        if package.get("cv_patches"):
+            print(f"\n{'='*60}")
+            print("CV PATCHES APPLIED")
+            print(f"{'='*60}")
+            for section, content in package["cv_patches"].items():
+                lines = content.strip().splitlines()
+                print(f"  [{section}]: {len(lines)} lines")
+
+        # Save results summary
+        results_path = f"data/cv/generated/{offer_id}/results.json"
+        results = {
+            "offer_id": offer_id,
+            "title": offer.these_titre_anglais or offer.these_titre,
+            "researcher_brief": research["brief"],
+            "cv_patches": list(package.get("cv_patches", {}).keys()),
+            "motivation_message": package["motivation_message"],
+            "cv_pdf_path": package["cv_pdf_path"],
+            "aptitude_pdf_path": package["aptitude_pdf_path"],
+            "critic_pass": critic_result["pass"],
+            "critic_issues": critic_result["issues"],
+        }
+        from pathlib import Path
+
+        Path(results_path).write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"\nResults saved to {results_path}")
+
+
+def cmd_graph() -> None:
+    """Print the Mermaid graph diagram."""
+    from agent.graph import build_full_graph
+
+    graph = build_full_graph().compile()
+    print(graph.get_graph().draw_mermaid())
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        print("Usage: python -m core.cli <command>")
+        print("Commands: refresh, match, apply <offer_id>, graph, probe")
+        sys.exit(1)
+
+    command = sys.argv[1]
+    if command == "refresh":
+        cmd_refresh()
+    elif command == "match":
+        cmd_match()
+    elif command == "apply":
+        if len(sys.argv) < 3:
+            print("Usage: python -m core.cli apply <offer_id>")
+            sys.exit(1)
+        cmd_apply(int(sys.argv[2]))
+    elif command == "graph":
+        cmd_graph()
+    elif command == "probe":
+        from scripts.probe_api import main as probe_main
+
+        probe_main()
+    else:
+        print(f"Unknown command: {command}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

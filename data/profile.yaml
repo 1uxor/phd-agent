@@ -1,0 +1,98 @@
+# Profile configuration for PhD offer matching
+# Edit this file to reflect your interests and constraints
+
+name: Saad Filali
+email: "saadfilali410@gmail.com"
+phone: "+33 7 43 05 24 24"
+civilite: "M."
+linkedin: "https://www.linkedin.com/in/saadfilali1"
+
+# Academic
+master_confirmed: true
+master_institution: "ENSA Fès"
+master_field: "Computer Science - Data & AI"
+master_years: "2023-2026"
+
+# Language levels (CEFR)
+french_level: B2
+english_level: B2
+arabic_level: native
+
+# Research interests (used for matching)
+interests:
+  - Natural Language Processing (NLP)
+  - Large Language Models (LLMs)
+  - Retrieval-Augmented Generation (RAG)
+  - agentic AI
+  - information retrieval
+  - multimodal learning
+  - low-resource language processing
+  - LLM fine-tuning and adaptation
+  - knowledge graphs
+  - image analysis and computer vision
+  - data engineering
+  - machine learning
+  - deep learning
+  - AI for cybersecurity
+  - AI for quantum computing
+  - AI for software engineering
+  - AI for healthcare
+  - AI applied to any computer science domain
+
+# Keywords to boost matching
+keywords:
+  - transformer
+  - language model
+  - LLM
+  - retrieval
+  - generation
+  - fine-tuning
+  - embedding
+  - multimodal
+  - multilingual
+  - low-resource
+  - NLP
+  - information extraction
+  - question answering
+  - text mining
+  - data pipeline
+  - RAG
+  - corpus
+  - knowledge graph
+  - classification
+  - deep learning
+  - neural network
+  - attention
+  - BERT
+  - GPT
+  - computer vision
+  - misinformation detection
+  - cybersecurity
+  - anomaly detection
+  - quantum machine learning
+  - AI for code
+  - software analysis
+  - intelligent systems
+  - reinforcement learning
+
+# Profile summary for embedding (derived from CV)
+profile_summary: >
+  Computer engineering student (ENSA Fès, Data & AI) with research experience at
+  LITIS (INSA Rouen) on LLM adaptation for the low-resource Norman language.
+  Built multimodal data processing workflows for text, audio, and scanned documents
+  to prepare structured corpora for RAG-based retrieval and language model training.
+  Experience with RAG architectures, conversational AI, NLP pipelines, LangChain,
+  LangGraph, Hugging Face Transformers, PyTorch, TensorFlow. Projects in multimodal
+  fake news detection combining text analysis and image processing. Background in
+  data engineering (Airflow, Kafka, Hadoop), cloud (Azure, GCP), and databases.
+
+# Funding types to EXCLUDE (offers with only these funding types are dropped)
+excluded_funding:
+  - "China Scholarship Council / CSC"
+  - "CSC"
+
+# Matching thresholds
+match_score_threshold: 70
+
+# Submission
+max_submissions_per_day: 5
