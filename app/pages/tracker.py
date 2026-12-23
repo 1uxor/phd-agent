@@ -59,8 +59,8 @@ def tracker_page() -> None:
                     )
                 with col2:
                     if st.button("View", key=f"alert_{alert['offer_id']}"):
-                        st.query_params["offer_id"] = str(alert["offer_id"])
-                        st.switch_page("app/pages/offer_detail.py")
+                        st.session_state["selected_offer_id"] = alert["offer_id"]
+                        st.switch_page(st.session_state["pages"]["offer_detail"])
 
     st.divider()
 
@@ -99,8 +99,8 @@ def tracker_page() -> None:
                             )
                 with col2:
                     if st.button("View Offer", key=f"fu_view_{fu['offer_id']}"):
-                        st.query_params["offer_id"] = str(fu["offer_id"])
-                        st.switch_page("app/pages/offer_detail.py")
+                        st.session_state["selected_offer_id"] = fu["offer_id"]
+                        st.switch_page(st.session_state["pages"]["offer_detail"])
 
     st.divider()
 

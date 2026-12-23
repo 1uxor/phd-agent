@@ -34,12 +34,50 @@ def _render_card(offer: Offer) -> None:
             st.caption(" | ".join(parts))
 
         if st.button("View", key=f"view_{offer.id}", use_container_width=True):
-            st.query_params["offer_id"] = str(offer.id)
-            st.switch_page("app/pages/offer_detail.py")
+            st.session_state["selected_offer_id"] = offer.id
+            st.switch_page(st.session_state["pages"]["offer_detail"])
 
 
 def dashboard_page() -> None:
     st.title("PhD Agent Dashboard")
+
+    # --- Run pipeline button ---
+    col_btn1, col_btn2, _ = st.columns([1, 1, 3])
+    with col_btn1:
+        if st.button("Run Refresh Pipeline", type="primary", use_container_width=True):
+            st.session_state["_run_refresh"] = True
+    with col_btn2:
+        if st.button("Run Match Only", use_container_width=True):
+            st.session_state["_run_match"] = True
+
+    if st.session_state.pop("_run_refresh", False):
+        with st.spinner("Running Scout → Filter → Matcher ..."):
+            from agent.runner import run_refresh
+
+            result = run_refresh()
+        s = result.get("scout_stats", {})
+        f = result.get("filter_stats", {})
+        m = result.get("match_stats", {})
+        st.success(
+            f"Done! Scout: {s.get('new', 0)} new | "
+            f"Filter: {f.get('eligible', 0)} eligible | "
+            f"Matcher: {m.get('matched', 0)} matched"
+        )
+        st.rerun()
+
+    if st.session_state.pop("_run_match", False):
+        with st.spinner("Running Matcher ..."):
+            from dotenv import load_dotenv
+
+            load_dotenv()
+            from core.db import get_session, init_db
+            from core.matching import match_offers
+
+            init_db()
+            with get_session() as session:
+                match_offers(session)
+        st.success("Matcher complete!")
+        st.rerun()
 
     grouped = get_offers_grouped()
 

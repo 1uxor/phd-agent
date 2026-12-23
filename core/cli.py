@@ -300,7 +300,7 @@ def cmd_graph() -> None:
 def main() -> None:
     if len(sys.argv) < 2:
         print("Usage: python -m core.cli <command>")
-        print("Commands: refresh, match, apply <offer_id>, submit <offer_id>, tracker, codegen, graph, probe")
+        print("Commands: refresh, match, apply <offer_id>, submit <offer_id>, tracker, run, codegen, graph, probe")
         sys.exit(1)
 
     command = sys.argv[1]
@@ -320,6 +320,26 @@ def main() -> None:
         cmd_submit(int(sys.argv[2]))
     elif command == "tracker":
         cmd_tracker()
+    elif command == "run":
+        subcmd = sys.argv[2] if len(sys.argv) > 2 else ""
+        if subcmd == "refresh":
+            from dotenv import load_dotenv
+
+            from agent.runner import run_refresh
+            load_dotenv()
+            run_refresh()
+        elif subcmd == "apply":
+            if len(sys.argv) < 4:
+                print("Usage: python -m core.cli run apply <offer_id>")
+                sys.exit(1)
+            from dotenv import load_dotenv
+
+            from agent.runner import run_application
+            load_dotenv()
+            run_application(int(sys.argv[3]))
+        else:
+            print("Usage: python -m core.cli run <refresh|apply <offer_id>>")
+            sys.exit(1)
     elif command == "graph":
         cmd_graph()
     elif command == "codegen":

@@ -13,6 +13,7 @@ class Offer(SQLModel, table=True):
     """A PhD offer from doctorat.gouv.fr."""
 
     __tablename__ = "offers"
+    __table_args__ = {"extend_existing": True}
 
     id: int = Field(primary_key=True)
     these_titre: str | None = Field(default=None, sa_column=Column(Text))
@@ -90,6 +91,7 @@ class AgentLog(SQLModel, table=True):
     """Logs for each agent node execution."""
 
     __tablename__ = "agent_logs"
+    __table_args__ = {"extend_existing": True}
 
     id: int | None = Field(default=None, primary_key=True)
     run_id: str

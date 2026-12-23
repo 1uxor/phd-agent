@@ -19,14 +19,14 @@ from app.helpers import (
 
 
 def offer_detail_page() -> None:
-    offer_id_str = st.query_params.get("offer_id")
-    if not offer_id_str:
+    offer_id = st.session_state.get("selected_offer_id") or st.query_params.get("offer_id")
+    if not offer_id:
         st.warning("No offer selected. Go back to the dashboard.")
         if st.button("Back to Dashboard"):
-            st.switch_page("app/pages/dashboard.py")
+            st.switch_page(st.session_state["pages"]["dashboard"])
         return
 
-    offer_id = int(offer_id_str)
+    offer_id = int(offer_id)
     offer = get_offer(offer_id)
     if not offer:
         st.error(f"Offer {offer_id} not found.")
@@ -41,7 +41,7 @@ def offer_detail_page() -> None:
     st.caption(f"Status: **{status_label}**{score_text} | ID: {offer.id}")
 
     if st.button("Back to Dashboard", key="back_top"):
-        st.switch_page("app/pages/dashboard.py")
+        st.switch_page(st.session_state["pages"]["dashboard"])
 
     results = get_results_json(offer_id)
 
@@ -205,6 +205,19 @@ def _render_actions_tab(offer, results: dict | None) -> None:
     """Approval actions: approve, edit, regenerate, reject."""
     actionable = offer.status in ("to_approve", "needs_manual", "matched")
 
+    # Generate application package via LangGraph
+    if offer.status == "matched" and not results:
+        if st.button("Generate Application Package", type="primary", use_container_width=True):
+            st.session_state["_run_apply"] = offer.id
+        if st.session_state.pop("_run_apply", None) == offer.id:
+            with st.spinner("Running Researcher → Writer → Critic ..."):
+                from agent.runner import run_application
+
+                run_application(offer.id)
+            st.success("Application package generated! Refresh to see results.")
+            st.rerun()
+        st.divider()
+
     if not actionable:
         st.info(f"This offer has status **{offer.status}** -- no actions available.")
         # Manual override
@@ -278,4 +291,4 @@ def _render_actions_tab(offer, results: dict | None) -> None:
 
     with col4:
         if st.button("Back to Dashboard", key="back_actions", use_container_width=True):
-            st.switch_page("app/pages/dashboard.py")
+            st.switch_page(st.session_state["pages"]["dashboard"])
