@@ -28,14 +28,57 @@ COLLAPSED_COLUMNS: dict[str, list[str]] = {
 }
 
 STATUS_COLORS: dict[str, str] = {
-    "Matched": "#2ecc71",
-    "To Approve": "#f39c12",
-    "Approved": "#1abc9c",
-    "Rejected": "#e74c3c",
-    "Eligible": "#3498db",
-    "New": "#95a5a6",
-    "Filtered Out": "#7f8c8d",
+    "Matched": "#5E6AD2",
+    "To Approve": "#D4A338",
+    "Approved": "#3BA676",
+    "Rejected": "#D44848",
+    "Eligible": "#4A90D9",
+    "New": "#6B6E73",
+    "Filtered Out": "#4A4B4D",
 }
+
+
+def filter_offers_for_display(
+    grouped: dict[str, list[Offer]],
+    search: str = "",
+    city: str = "All",
+    domain: str = "All",
+    min_score: int = 0,
+) -> dict[str, list[Offer]]:
+    """Apply search/filter criteria to grouped offers."""
+    result: dict[str, list[Offer]] = {}
+    search_lower = search.lower().strip()
+
+    for col_name, offers in grouped.items():
+        filtered = []
+        for o in offers:
+            if min_score > 0 and (o.match_score or 0) < min_score:
+                continue
+            if city != "All" and o.etablissement_ville != city:
+                continue
+            if domain != "All" and o.domaine != domain:
+                continue
+            if search_lower:
+                searchable = " ".join(
+                    filter(
+                        None,
+                        [
+                            o.these_titre,
+                            o.these_titre_anglais,
+                            o.mots_cles,
+                            o.mots_cles_anglais,
+                            o.etablissement_ville,
+                            o.unite_recherche_libelle,
+                            o.direction_these_nom,
+                        ],
+                    )
+                ).lower()
+                if search_lower not in searchable:
+                    continue
+            filtered.append(o)
+        result[col_name] = filtered
+
+    return result
 
 
 def get_session() -> Session:
@@ -130,6 +173,79 @@ def save_approval(
     (out_dir / "approval.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+
+
+def generate_application_package(offer_id: int) -> dict:
+    """Run Researcher + Writer + Critic directly (bypasses LangGraph interrupt).
+
+    Mirrors the logic in core/cli.py cmd_apply but returns a dict for the UI.
+    """
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    init_db()
+
+    from core.critic import critique_package
+    from core.db import get_session as core_get_session
+    from core.researcher import research_supervisor
+    from core.writer import write_application_package
+
+    with core_get_session() as session:
+        offer = session.get(Offer, offer_id)
+        if not offer:
+            return {"error": f"Offer {offer_id} not found"}
+
+        # Step 1: Researcher
+        research = research_supervisor(offer)
+
+        # Step 2+3: Writer + Critic loop (max 3 iterations)
+        max_loops = 3
+        critic_feedback = ""
+        package: dict = {}
+        critic_result: dict = {"pass": False, "issues": []}
+
+        for loop in range(max_loops):
+            package = write_application_package(offer, research["brief"], critic_feedback)
+            critic_result = critique_package(
+                offer=offer,
+                cv_tex=package["cv_tex"],
+                cv_pdf_path=package["cv_pdf_path"],
+                aptitude_pdf_path=package["aptitude_pdf_path"],
+                motivation_message=package["motivation_message"],
+                researcher_brief=research["brief"],
+            )
+
+            if critic_result["pass"]:
+                offer.status = "to_approve"
+                session.commit()
+                break
+
+            if loop < max_loops - 1:
+                critic_feedback = "; ".join(critic_result["issues"])
+            else:
+                offer.status = "needs_manual"
+                session.commit()
+
+        # Save results.json
+        results = {
+            "offer_id": offer_id,
+            "title": offer.these_titre_anglais or offer.these_titre,
+            "researcher_brief": research["brief"],
+            "cv_patches": list(package.get("cv_patches", {}).keys()),
+            "motivation_message": package.get("motivation_message", ""),
+            "cv_pdf_path": package.get("cv_pdf_path", ""),
+            "aptitude_pdf_path": package.get("aptitude_pdf_path", ""),
+            "critic_pass": critic_result["pass"],
+            "critic_issues": critic_result["issues"],
+        }
+
+        out_dir = GENERATED_DIR / str(offer_id)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "results.json").write_text(
+            json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
+        return results
 
 
 def get_recent_logs(limit: int = 200) -> list[AgentLog]:

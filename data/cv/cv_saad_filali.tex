@@ -9,61 +9,75 @@
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[a4paper,top=0.8cm,bottom=0.8cm,left=1.1cm,right=1.1cm]{geometry}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[a4paper,top=0.7cm,bottom=1.0cm,left=1.1cm,right=1.1cm]{geometry}
 \usepackage{xcolor}
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{tabularx}
 \usepackage[hidelinks]{hyperref}
 \usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{setspace}
 
 \definecolor{accent}{HTML}{1F3A5F}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
+\setstretch{1.02}
 
-% Section titles: small caps, accent colour, rule underneath
-\titleformat{\section}{\large\scshape\bfseries\color{accent}}{}{0em}{}[\vspace{-6pt}\color{accent}\rule{\linewidth}{0.6pt}]
-\titlespacing*{\section}{0pt}{2pt}{1pt}
+% No hyphenation
+\tolerance=1
+\emergencystretch=\maxdimen
+\hyphenpenalty=10000
+\hbadness=10000
 
-\setlist[itemize]{leftmargin=1.2em,itemsep=0pt,topsep=1pt,parsep=0pt,label=\textbullet}
+% Section titles: 12pt bold, accent colour, thin rule underneath
+\titleformat{\section}{\fontsize{11.5pt}{13pt}\selectfont\bfseries\color{accent}}{}{0em}{}[\vspace{-5pt}\color{accent}\rule{\linewidth}{0.5pt}]
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+
+% Itemize: 2pt between bullets
+\setlist[itemize]{leftmargin=1.2em,itemsep=1.5pt,topsep=1.5pt,parsep=0pt,label=\textbullet}
 
 % \entry{Role}{Organisation, Place}{Dates}{Mode}
 \newcommand{\entry}[4]{%
   \begin{tabularx}{\linewidth}{@{}X r@{}}
     \textbf{#1}, #2 & \textbf{#3} \small\textit{(#4)}\\
-  \end{tabularx}\par\vspace{-1pt}}
+  \end{tabularx}\par\vspace{0pt}}
 
-% \edu{Degree, School}{Dates}
-\newcommand{\edu}[2]{%
+% \edu{Line1}{Line2 (school)}{Dates}
+\newcommand{\edu}[3]{%
   \begin{tabularx}{\linewidth}{@{}X r@{}}
-    #1 & \textbf{#2}\\
-  \end{tabularx}\vspace{-4pt}}
+    \textbf{#1} & \textbf{#3}\\[-1pt]
+    {\small #2} & \\
+  \end{tabularx}\vspace{0pt}}
 
 \begin{document}
-\fontsize{9.6pt}{11.4pt}\selectfont
+\fontsize{9.5pt}{11.5pt}\selectfont
 
 % <<SECTION:header>>
 \noindent
-\begin{minipage}[c]{0.18\linewidth}
+\begin{minipage}[c]{0.17\linewidth}
   \centering
-  \includegraphics[width=2.8cm,clip]{photo/photo}
+  \begin{tikzpicture}
+    \clip (0,0) circle (1.3cm);
+    \node at (0,0) {\includegraphics[width=2.6cm]{photo/photo}};
+  \end{tikzpicture}
 \end{minipage}%
 \hfill
-\begin{minipage}[c]{0.80\linewidth}
+\begin{minipage}[c]{0.81\linewidth}
   \begin{center}
-    {\Huge\scshape\bfseries\color{accent} Saad Filali}\\[1pt]
-    {\large AI, Machine Learning, and Data Science Research Candidate}\\[1pt]
+    {\Huge\bfseries\color{accent} Saad Filali}\\[2pt]
+    {\large AI, Machine Learning, and Data Science Research Candidate}\\[2pt]
     \small
     \href{mailto:saadfilali410@gmail.com}{saadfilali410@gmail.com} \enspace|\enspace
     +33 7 43 05 24 24 \enspace|\enspace
     +212 6 73 96 98 32 \\
-    France \enspace|\enspace
     \href{https://www.linkedin.com/in/saadfilali1}{linkedin.com/in/saadfilali1}
   \end{center}
 \end{minipage}
-\vspace{-4pt}
+\vspace{3mm}
 % <</SECTION:header>>
 
 % <<SECTION:profile>>
@@ -80,30 +94,31 @@ Engineering student in Computer Science specializing in Data Science, Artificial
   \item Explored data enrichment, corpus preparation, and model adaptation strategies to help the model generate and answer in Norman despite the scarcity of training data.
 \end{itemize}
 
+\vspace{3pt}
 \entry{AI Engineering Intern}{ALTEN, Fès, Morocco}{02/2026 -- 03/2026}{On-site}
 \begin{itemize}
   \item Contributed to the development of an internal conversational assistant based on a RAG architecture. Worked on the integration of Python backend services, React frontend components, and deployment in Azure environments.
-  \item Improved answer relevance by optimizing domain-based routing and information retrieval quality. Gained experience in bridging research-oriented LLM workflows with production-oriented system integration.
+  \item Improved answer relevance by optimizing domain-based routing and information retrieval quality.
 \end{itemize}
 
+\vspace{3pt}
 \entry{AI Engineering Intern}{EXPERIO, Casablanca, Morocco}{07/2025 -- 08/2025}{Hybrid}
 \begin{itemize}
   \item Developed an accounting assistance chatbot based on Gemini and RAG to automate responses and facilitate access to business knowledge.
   \item Implemented conversation persistence mechanisms to improve continuity, context retention, and user interaction quality.
-  \item Contributed to applied AI development at the intersection of LLMs, retrieval systems, and domain-specific knowledge support.
 \end{itemize}
 
+\vspace{3pt}
 \entry{Data Scientist Intern}{Technocolabs Softwares}{10/2024 -- 01/2025}{Remote (India)}
 \begin{itemize}
   \item Developed a delivery optimization model aimed at reducing delays and improving operational efficiency.
   \item Exposed the solution through a Flask API for integration into a broader application environment.
-  \item Applied data science techniques to a real-world optimization problem with operational impact.
 \end{itemize}
 
+\vspace{3pt}
 \entry{Web Development Intern}{Centre Hospital Al Ghassani, Fès, Morocco}{07/2024 -- 08/2024}{Hybrid}
 \begin{itemize}
-  \item Contributed to the development of a hospital management web application covering appointments, patient records, and medical files. Participated in both backend and frontend development according to functional requirements.
-  \item Built experience in full-stack software development in a healthcare-related context.
+  \item Contributed to the development of a hospital management web application covering appointments, patient records, and medical files.
 \end{itemize}
 % <</SECTION:experience>>
 
@@ -111,7 +126,7 @@ Engineering student in Computer Science specializing in Data Science, Artificial
 \section{Projects}
 \textbf{Fake News Detection System} -- \textit{Research problem:} detecting manipulated or misleading online content using both text and image information.
 \begin{itemize}
-  \item \textbf{Methodology:} Developed a multimodal detection system combining text analysis and image processing; applied NLP and machine learning / deep learning methods for classification.
+  \item \textbf{Methodology:} Developed a multimodal detection system combining text analysis and image processing; applied NLP and deep learning methods for classification.
   \item \textbf{Tools:} PyTorch, TensorFlow, Scikit-learn, NLP methods, computer vision workflows.
   \item \textbf{Contribution:} Built a classification-oriented AI system for misinformation detection using multimodal signals.
 \end{itemize}
@@ -120,21 +135,21 @@ Engineering student in Computer Science specializing in Data Science, Artificial
 % <<SECTION:skills>>
 \section{Technical Skills}
 \begin{tabularx}{\linewidth}{@{}l X@{}}
-  \textbf{Programming \& Data Science:} & Python, R, SQL, Java, NumPy, Pandas, Scikit-learn, TensorFlow, PyTorch, BeautifulSoup\\
-  \textbf{AI \& NLP:} & Hugging Face, Transformers, LangChain, LangGraph, Retrieval-Augmented Generation (RAG), NLP pipelines, CrewAI, MCP, n8n\\
-  \textbf{Data Engineering \& Big Data:} & Apache Airflow, Apache Kafka, Hadoop, Hive, Talend, Databricks, SSAS\\
-  \textbf{Databases:} & PostgreSQL, MySQL, MongoDB, Oracle\\
-  \textbf{Visualization:} & Power BI, Matplotlib, Seaborn, Tableau\\
-  \textbf{Cloud, DevOps \& Practices:} & Azure, GCP, Docker, Git, MLOps, CI/CD, unit testing, integration testing\\
-  \textbf{Research \& Transferable:} & Analytical thinking, adaptability, teamwork, fast learning, problem solving, research, technical writing\\
+  \textbf{Programming \& Data Science:} & Python, R, SQL, Java, NumPy, Pandas, Scikit-learn, TensorFlow, PyTorch, BeautifulSoup\\[1pt]
+  \textbf{AI \& NLP:} & Hugging Face, Transformers, LangChain, LangGraph, RAG, NLP pipelines, CrewAI, MCP, n8n\\[1pt]
+  \textbf{Data Engineering \& Big Data:} & Apache Airflow, Apache Kafka, Hadoop, Hive, Talend, Databricks, SSAS\\[1pt]
+  \textbf{Databases:} & PostgreSQL, MySQL, MongoDB, Oracle\\[1pt]
+  \textbf{Visualization:} & Power BI, Matplotlib, Seaborn, Tableau\\[1pt]
+  \textbf{Cloud, DevOps \& Practices:} & Azure, GCP, Docker, Git, MLOps, CI/CD, unit testing, integration testing\\[1pt]
+  \textbf{Research \& Transferable:} & Analytical thinking, adaptability, teamwork, fast learning, problem solving, technical writing\\[1pt]
   \textbf{Languages:} & French (B2), English (B2), Arabic (fluent)\\
 \end{tabularx}
 % <</SECTION:skills>>
 
 % <<SECTION:education>>
 \section{Education}
-\edu{\textbf{Engineering Degree in Computer Science}, École Nationale des Sciences Appliquées de Fès (ENSA Fès), Morocco}{2023 -- 2026}
-\edu{\textbf{Preparatory Classes -- Mathematics and Physics (MP)}, AL Cachy}{2021 -- 2023}
+\edu{Engineering Degree in Computer Science}{École Nationale des Sciences Appliquées de Fès (ENSA Fès), Morocco}{2023 -- 2026}
+\edu{Preparatory Classes -- Mathematics and Physics (MP)}{AL Cachy}{2021 -- 2023}
 % <</SECTION:education>>
 
 % <<SECTION:certifications>>

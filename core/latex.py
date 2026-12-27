@@ -8,6 +8,7 @@ from pathlib import Path
 
 GENERATED_DIR = Path(__file__).resolve().parent.parent / "data" / "cv" / "generated"
 SOURCE_CV = Path(__file__).resolve().parent.parent / "data" / "cv" / "cv_saad_filali.tex"
+PHOTO_DIR = Path(__file__).resolve().parent.parent / "data" / "cv" / "photo"
 TIMEOUT = 60
 
 
@@ -114,6 +115,11 @@ def compile_offer_cv(offer_id: int, tex_content: str) -> Path:
     """
     out_dir = GENERATED_DIR / str(offer_id)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy photo directory so \includegraphics{photo/photo} resolves
+    dest_photo = out_dir / "photo"
+    if PHOTO_DIR.exists() and not dest_photo.exists():
+        shutil.copytree(PHOTO_DIR, dest_photo)
 
     tex_path = out_dir / "cv.tex"
     tex_path.write_text(tex_content, encoding="utf-8")

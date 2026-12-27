@@ -8,6 +8,7 @@ import streamlit as st
 
 from app.components.pdf_viewer import embed_pdf
 from app.helpers import (
+    generate_application_package,
     get_cv_tex,
     get_offer,
     get_original_cv_tex,
@@ -16,9 +17,11 @@ from app.helpers import (
     save_approval,
     update_offer_status,
 )
+from app.theme import inject_theme
 
 
 def offer_detail_page() -> None:
+    inject_theme()
     offer_id = st.session_state.get("selected_offer_id") or st.query_params.get("offer_id")
     if not offer_id:
         st.warning("No offer selected. Go back to the dashboard.")
@@ -34,11 +37,22 @@ def offer_detail_page() -> None:
 
     # Header
     title = offer.these_titre_anglais or offer.these_titre or f"Offer #{offer.id}"
-    st.title(title)
+    st.markdown(
+        f'<h2 style="color:#C1C2C5;font-weight:600;margin-bottom:4px">{title}</h2>',
+        unsafe_allow_html=True,
+    )
 
     status_label = offer.status.replace("_", " ").title()
-    score_text = f" | Score: {offer.match_score:.0f}" if offer.match_score else ""
-    st.caption(f"Status: **{status_label}**{score_text} | ID: {offer.id}")
+    score_html = f'<span style="color:#5E6AD2;font-weight:600">Score: {offer.match_score:.0f}</span>' if offer.match_score else ""
+    st.markdown(
+        f'<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'
+        f'<span style="background:#191A1B;border:1px solid #2A2B2D;padding:4px 12px;'
+        f'border-radius:4px;font-size:0.8rem;color:#C1C2C5">{status_label}</span>'
+        f'{score_html}'
+        f'<span style="color:#4A4B4D;font-size:0.8rem">ID: {offer.id}</span>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     if st.button("Back to Dashboard", key="back_top"):
         st.switch_page(st.session_state["pages"]["dashboard"])
@@ -205,16 +219,17 @@ def _render_actions_tab(offer, results: dict | None) -> None:
     """Approval actions: approve, edit, regenerate, reject."""
     actionable = offer.status in ("to_approve", "needs_manual", "matched")
 
-    # Generate application package via LangGraph
+    # Generate application package (direct core calls, bypasses LangGraph interrupt)
     if offer.status == "matched" and not results:
         if st.button("Generate Application Package", type="primary", use_container_width=True):
             st.session_state["_run_apply"] = offer.id
         if st.session_state.pop("_run_apply", None) == offer.id:
             with st.spinner("Running Researcher → Writer → Critic ..."):
-                from agent.runner import run_application
-
-                run_application(offer.id)
-            st.success("Application package generated! Refresh to see results.")
+                result = generate_application_package(offer.id)
+            if result.get("error"):
+                st.error(f"Failed: {result['error']}")
+            else:
+                st.success("Application package generated!")
             st.rerun()
         st.divider()
 

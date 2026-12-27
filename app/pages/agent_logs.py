@@ -6,10 +6,15 @@ import pandas as pd
 import streamlit as st
 
 from app.helpers import get_recent_logs
+from app.theme import inject_theme
 
 
 def agent_logs_page() -> None:
-    st.title("Agent Logs")
+    inject_theme()
+    st.markdown(
+        '<h2 style="color:#C1C2C5;font-weight:600;margin-bottom:0">Agent Logs</h2>',
+        unsafe_allow_html=True,
+    )
 
     logs = get_recent_logs(limit=500)
 

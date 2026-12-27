@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from app.helpers import get_session, update_offer_status
+from app.theme import inject_theme
 from core.tracker import (
     TRACKING_STATUSES,
     generate_follow_up_draft,
@@ -15,7 +16,11 @@ from core.tracker import (
 
 
 def tracker_page() -> None:
-    st.title("Tracker")
+    inject_theme()
+    st.markdown(
+        '<h2 style="color:#C1C2C5;font-weight:600;margin-bottom:0">Tracker</h2>',
+        unsafe_allow_html=True,
+    )
 
     session = get_session()
     summary = get_daily_summary(session)
@@ -46,12 +51,12 @@ def tracker_page() -> None:
         st.info("No upcoming deadline alerts.")
     else:
         for alert in alerts:
-            icon = "🔴" if alert["urgent"] else "🟡"
+            icon = '<span style="color:#D44848">&#9679;</span>' if alert["urgent"] else '<span style="color:#D4A338">&#9679;</span>'
             with st.container(border=True):
                 col1, col2 = st.columns([3, 1])
                 with col1:
                     title = alert["title"] or f"Offer #{alert['offer_id']}"
-                    st.markdown(f"{icon} **{title[:70]}**")
+                    st.markdown(f"{icon} **{title[:70]}**", unsafe_allow_html=True)
                     st.caption(
                         f"Deadline: {alert['deadline']} | "
                         f"{alert['days_left']} days left | "

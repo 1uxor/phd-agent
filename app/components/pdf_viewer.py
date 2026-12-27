@@ -15,8 +15,10 @@ def embed_pdf(pdf_path: Path, height: int = 500) -> None:
         return
     b64 = base64.b64encode(pdf_path.read_bytes()).decode("utf-8")
     html = (
+        f'<div style="border:1px solid #2A2B2D;border-radius:8px;overflow:hidden">'
         f'<iframe src="data:application/pdf;base64,{b64}" '
-        f'width="100%" height="{height}" type="application/pdf"></iframe>'
+        f'width="100%" height="{height}" type="application/pdf" '
+        f'style="border:none"></iframe></div>'
     )
     st.markdown(html, unsafe_allow_html=True)
     st.download_button(

@@ -108,8 +108,12 @@ def generate_cv_patches(
     """
     client, model = _get_client()
 
+    # Only send editable sections to the LLM — exclude header, education, certifications
+    _EDITABLE = {"profile", "experience", "projects", "skills"}
+    editable_sections = {k: v for k, v in source_sections.items() if k in _EDITABLE}
+
     sections_text = "\n\n".join(
-        f"=== SECTION: {name} ===\n{content}" for name, content in source_sections.items()
+        f"=== SECTION: {name} ===\n{content}" for name, content in editable_sections.items()
     )
 
     prompt = f"""Adapt this CV for the following PhD offer. Return a JSON object where keys are section names and values are the new LaTeX content for that section.
@@ -152,7 +156,9 @@ Return JSON: {{"profile": "...", "experience": "...", "projects": "...", "skills
     )
 
     raw = resp.choices[0].message.content
-    return json.loads(raw)
+    patches = json.loads(raw)
+    # Only allow editable sections — never let the LLM touch header/education/certifications
+    return {k: v for k, v in patches.items() if k in _EDITABLE}
 
 
 def generate_motivation_message(

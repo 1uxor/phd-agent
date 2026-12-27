@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import time
 import uuid
 from typing import Any
 
+from dotenv import load_dotenv
+
 from agent.graph import compile_application_graph, compile_refresh_graph
 from core.db import get_session, init_db
 from core.models import AgentLog
+
+# Load .env early so LANGCHAIN_TRACING_V2 / LANGCHAIN_API_KEY are set
+# before any LangGraph compilation or invocation.
+load_dotenv()
 
 
 def run_refresh() -> dict[str, Any]:

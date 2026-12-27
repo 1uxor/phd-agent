@@ -9,6 +9,10 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+from app.theme import inject_theme
+
+inject_theme()
+
 from app.pages.agent_logs import agent_logs_page
 from app.pages.dashboard import dashboard_page
 from app.pages.offer_detail import offer_detail_page
