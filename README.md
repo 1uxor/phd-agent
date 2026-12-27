@@ -4,6 +4,8 @@ A local app that finds funded PhD offers on [doctorat.gouv.fr](https://doctorat.
 
 ## Pipeline
 
+![Pipeline Architecture](docs/pipeline.png)
+
 ```
 Scout --> Filter --> Matcher --> Researcher --> Writer --> Critic --> YOU approve --> Submitter --> Tracker
 ```
