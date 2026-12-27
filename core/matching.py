@@ -255,11 +255,13 @@ def match_offers(
                 ensure_ascii=False,
             )
 
+            from core.status import transition_status
+
             if judgment.score >= score_threshold:
-                offer.status = "matched"
+                transition_status(session, offer.id, "matched", "matcher", f"score={judgment.score}")
                 matched_count += 1
             else:
-                offer.status = "low_match"
+                transition_status(session, offer.id, "low_match", "matcher", f"score={judgment.score}")
                 low_match_count += 1
 
             top_matches.append({
@@ -281,7 +283,9 @@ def match_offers(
     top_ids = {o.id for o, _ in top_offers}
     for offer, _ in ranked:
         if offer.id not in top_ids and offer.status == "eligible":
-            offer.status = "low_match"
+            from core.status import transition_status
+
+            transition_status(session, offer.id, "low_match", "matcher", "below top-N cutoff")
             low_match_count += 1
 
     session.commit()

@@ -1,23 +1,174 @@
-"""Offer detail page with 3 tabs: Info, Application Package, Actions."""
+"""Offer detail page with 4 tabs: Info, Application Package, Actions, AI Assistant."""
 
 from __future__ import annotations
 
 import difflib
+from datetime import UTC, datetime
 
 import streamlit as st
 
 from app.components.pdf_viewer import embed_pdf
 from app.helpers import (
+    dispatch_coordinator_action,
     generate_application_package,
     get_cv_tex,
     get_offer,
     get_original_cv_tex,
     get_pdf_path,
     get_results_json,
+    get_status_history,
     save_approval,
     update_offer_status,
 )
 from app.theme import inject_theme
+from core.coordinator import coordinate
+
+# Canonical pipeline order
+_PIPELINE_STEPS = ["new", "eligible", "matched", "to_approve", "approved", "submitted"]
+_STEP_LABELS = {
+    "new": "New",
+    "eligible": "Eligible",
+    "matched": "Matched",
+    "to_approve": "To Approve",
+    "approved": "Approved",
+    "submitted": "Submitted",
+    "filtered_out": "Filtered Out",
+    "low_match": "Low Match",
+    "rejected": "Rejected",
+    "needs_manual": "Needs Manual",
+    "submit_failed": "Submit Failed",
+}
+_STEP_COLORS = {
+    "new": "#6B6E73",
+    "eligible": "#4A90D9",
+    "matched": "#5E6AD2",
+    "to_approve": "#D4A338",
+    "approved": "#3BA676",
+    "submitted": "#3BA676",
+    "filtered_out": "#4A4B4D",
+    "low_match": "#4A4B4D",
+    "rejected": "#D44848",
+    "needs_manual": "#D4A338",
+    "submit_failed": "#D44848",
+}
+
+
+def _relative_time(dt: datetime) -> str:
+    """Return a human-readable relative time string."""
+    now = datetime.now(UTC)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    delta = now - dt
+    seconds = int(delta.total_seconds())
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        m = seconds // 60
+        return f"{m}m ago"
+    if seconds < 86400:
+        h = seconds // 3600
+        return f"{h}h ago"
+    d = seconds // 86400
+    return f"{d}d ago"
+
+
+def _render_timeline(offer_id: int, current_status: str) -> None:
+    """Render a visual pipeline timeline from status_history."""
+    history = get_status_history(offer_id)
+
+    # Build set of reached statuses with their timestamps
+    reached: dict[str, datetime] = {}
+    for h in history:
+        reached[h.new_status] = h.created_at
+    # Current status is always reached (even if no history yet)
+    if current_status not in reached:
+        reached[current_status] = datetime.now(UTC)
+
+    # Determine which pipeline path to show
+    # If the offer diverged (filtered_out, rejected, etc.), show the branch
+    terminal_statuses = {"filtered_out", "low_match", "rejected", "needs_manual", "submit_failed"}
+    diverged = current_status in terminal_statuses
+
+    # Build the step sequence to display
+    if diverged:
+        # Find where it diverged from the main path
+        steps = []
+        for s in _PIPELINE_STEPS:
+            steps.append(s)
+            if s in reached or current_status == s:
+                pass
+            else:
+                break
+        # Remove steps not reached and add the terminal status
+        steps = [s for s in steps if s in reached]
+        if current_status not in steps:
+            steps.append(current_status)
+    else:
+        steps = _PIPELINE_STEPS
+
+    if not steps:
+        return
+
+    # Build HTML for the timeline
+    n = len(steps)
+    segments = []
+    for i, step in enumerate(steps):
+        is_reached = step in reached
+        is_current = step == current_status
+        color = _STEP_COLORS.get(step, "#6B6E73")
+        label = _STEP_LABELS.get(step, step.replace("_", " ").title())
+
+        # Circle
+        if is_reached:
+            circle = (
+                f'<div style="width:28px;height:28px;border-radius:50%;'
+                f'background:{color};display:flex;align-items:center;'
+                f'justify-content:center;flex-shrink:0;'
+                f'{"box-shadow:0 0 0 3px #0F1011, 0 0 0 5px " + color if is_current else ""}">'
+                f'<svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" '
+                f'fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                f'</div>'
+            )
+        else:
+            circle = (
+                f'<div style="width:28px;height:28px;border-radius:50%;'
+                f'border:2px solid #3A3B3D;background:#191A1B;flex-shrink:0"></div>'
+            )
+
+        # Time label
+        time_str = ""
+        if is_reached and step in reached:
+            time_str = f'<span style="font-size:0.65rem;color:#4A4B4D">{_relative_time(reached[step])}</span>'
+
+        node_html = (
+            f'<div style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:60px">'
+            f'<span style="font-size:0.72rem;color:{"#C1C2C5" if is_reached else "#3A3B3D"};'
+            f'font-weight:{"600" if is_current else "400"}">{label}</span>'
+            f'{circle}'
+            f'{time_str}'
+            f'</div>'
+        )
+        segments.append(node_html)
+
+        # Connector line (not after last)
+        if i < n - 1:
+            next_reached = steps[i + 1] in reached
+            line_color = color if is_reached and next_reached else "#3A3B3D"
+            connector = (
+                f'<div style="flex:1;height:2px;background:{line_color};'
+                f'margin:0 -4px;align-self:center;margin-top:14px"></div>'
+            )
+            segments.append(connector)
+
+    timeline_html = (
+        f'<div style="display:flex;align-items:flex-start;gap:0;padding:8px 16px;'
+        f'background:#191A1B;border:1px solid #2A2B2D;border-radius:10px;'
+        f'margin-bottom:16px;overflow-x:auto">'
+        + "".join(segments)
+        + '</div>'
+    )
+
+    st.markdown(timeline_html, unsafe_allow_html=True)
 
 
 def offer_detail_page() -> None:
@@ -57,11 +208,14 @@ def offer_detail_page() -> None:
     if st.button("Back to Dashboard", key="back_top"):
         st.switch_page(st.session_state["pages"]["dashboard"])
 
+    # --- Status Timeline ---
+    _render_timeline(offer_id, offer.status)
+
     results = get_results_json(offer_id)
 
     # --- Tabs ---
-    tab_names = ["Offer Info", "Application Package", "Actions"]
-    tab_info, tab_package, tab_actions = st.tabs(tab_names)
+    tab_names = ["Offer Info", "Application Package", "Actions", "AI Assistant"]
+    tab_info, tab_package, tab_actions, tab_chat = st.tabs(tab_names)
 
     # ==================== TAB 1: Offer Info ====================
     with tab_info:
@@ -74,6 +228,10 @@ def offer_detail_page() -> None:
     # ==================== TAB 3: Actions ====================
     with tab_actions:
         _render_actions_tab(offer, results)
+
+    # ==================== TAB 4: AI Assistant ====================
+    with tab_chat:
+        _render_chat_tab(offer, results)
 
 
 def _render_info_tab(offer) -> None:
@@ -307,3 +465,84 @@ def _render_actions_tab(offer, results: dict | None) -> None:
     with col4:
         if st.button("Back to Dashboard", key="back_actions", use_container_width=True):
             st.switch_page(st.session_state["pages"]["dashboard"])
+
+
+_INTENT_LABELS = {
+    "motivation_message": "motivation letter",
+    "cv_patches": "CV sections",
+    "aptitude_doc": "aptitude document",
+    "researcher": "researcher brief",
+    "full_regeneration": "full application package",
+}
+
+
+def _render_chat_tab(offer, results: dict | None) -> None:
+    """AI Assistant chat for targeted modifications to application outputs."""
+    if not results:
+        st.info(
+            "Generate an application package first (Actions tab), "
+            "then use the AI assistant to refine it."
+        )
+        return
+
+    st.markdown(
+        '<p style="color:#6B6E73;font-size:0.85rem;margin-bottom:12px">'
+        "Tell me what to change in your CV, motivation letter, or aptitude document.</p>",
+        unsafe_allow_html=True,
+    )
+
+    # Per-offer chat history
+    chat_key = f"chat_{offer.id}"
+    if chat_key not in st.session_state:
+        st.session_state[chat_key] = []
+
+    # Display history
+    for msg in st.session_state[chat_key]:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    # Chat input
+    user_input = st.chat_input(
+        "e.g. 'Make the motivation more formal' or 'Emphasize RAG in the CV'"
+    )
+
+    if user_input:
+        st.session_state[chat_key].append({"role": "user", "content": user_input})
+
+        with st.chat_message("user"):
+            st.markdown(user_input)
+
+        with st.chat_message("assistant"):
+            # Step 1: Coordinator classifies intent
+            with st.spinner("Analyzing..."):
+                coord_result = coordinate(user_input, offer, results)
+
+            intent = coord_result.get("intent", "unknown")
+            instruction = coord_result.get("instruction", "")
+            reasoning = coord_result.get("reasoning", "")
+
+            if intent == "unknown":
+                reply = f"I'm not sure which document to modify. Could you clarify? ({reasoning})"
+                st.markdown(reply)
+                st.session_state[chat_key].append({"role": "assistant", "content": reply})
+                return
+
+            label = _INTENT_LABELS.get(intent, intent)
+            st.markdown(f"Updating **{label}**... _{reasoning}_")
+
+            # Step 2: Dispatch to specialist
+            with st.spinner(f"Regenerating {label}..."):
+                action_result = dispatch_coordinator_action(offer.id, coord_result)
+
+            if action_result.get("error"):
+                reply = f"Failed to update {label}: {action_result['error']}"
+                st.error(reply)
+            else:
+                reply = f"Done. Updated your **{label}**."
+                if intent == "researcher":
+                    reply += " If you want your documents to reflect the new brief, tell me which one to update."
+                st.success(reply)
+
+            st.session_state[chat_key].append({"role": "assistant", "content": reply})
+
+        st.rerun()

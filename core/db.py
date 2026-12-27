@@ -16,6 +16,8 @@ def get_engine(db_path: Path = DB_PATH):
 
 def init_db(db_path: Path = DB_PATH):
     """Create all tables if they don't exist."""
+    import core.models  # noqa: F401 — ensure all models are registered
+
     engine = get_engine(db_path)
     SQLModel.metadata.create_all(engine)
     return engine

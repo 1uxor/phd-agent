@@ -174,9 +174,10 @@ def human_approval_node(state: PipelineState) -> dict[str, Any]:
     # If critic failed after max loops, mark as needs_manual
     if not state.get("critic_pass") and state.get("critic_loops", 0) >= 2:
         with get_session() as session:
-            offer = session.get(Offer, offer_id) if offer_id else None
-            if offer:
-                offer.status = "needs_manual"
+            if offer_id:
+                from core.status import transition_status
+
+                transition_status(session, offer_id, "needs_manual", "critic", "max loops reached")
                 session.commit()
 
     value = interrupt({
@@ -196,13 +197,13 @@ def human_approval_node(state: PipelineState) -> dict[str, Any]:
     # Update offer status
     if offer_id:
         with get_session() as session:
-            offer = session.get(Offer, offer_id)
-            if offer:
-                if action == "approve":
-                    offer.status = "approved"
-                elif action == "reject":
-                    offer.status = "rejected"
-                session.commit()
+            from core.status import transition_status
+
+            if action == "approve":
+                transition_status(session, offer_id, "approved", "human", comment)
+            elif action == "reject":
+                transition_status(session, offer_id, "rejected", "human", comment)
+            session.commit()
 
     return {
         "approved": action == "approve",
@@ -231,12 +232,14 @@ def submitter_node(state: PipelineState) -> dict[str, Any]:
         result = submit_offer(offer)
 
         # Update offer status
-        if result.status in ("submitted", "dry_run_success"):
-            offer.status = "submitted" if result.status == "submitted" else offer.status
+        from core.status import transition_status
+
+        if result.status == "submitted":
+            transition_status(session, offer_id, "submitted", "submitter", result.message)
         elif result.status == "needs_manual":
-            offer.status = "needs_manual"
+            transition_status(session, offer_id, "needs_manual", "submitter", result.message)
         elif result.status == "submit_failed":
-            offer.status = "submit_failed"
+            transition_status(session, offer_id, "submit_failed", "submitter", result.message)
         session.commit()
 
         _log(session, f"apply_{offer_id}", "submitter", offer_id,

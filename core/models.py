@@ -104,6 +104,21 @@ class AgentLog(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
+class StatusHistory(SQLModel, table=True):
+    """Audit trail for every offer status transition."""
+
+    __tablename__ = "status_history"
+    __table_args__ = {"extend_existing": True}
+
+    id: int | None = Field(default=None, primary_key=True)
+    offer_id: int
+    old_status: str
+    new_status: str
+    changed_by: str  # scout, filter, matcher, writer, critic, human, submitter, coordinator
+    comment: str | None = Field(default=None, sa_column=Column(Text))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 # Field mapping from API camelCase to our snake_case
 API_FIELD_MAP: dict[str, str] = {
     "id": "id",

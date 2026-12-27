@@ -152,7 +152,9 @@ def cmd_apply(offer_id: int) -> None:
 
             if critic_result["pass"]:
                 print("\n  CRITIC: PASS")
-                offer.status = "to_approve"
+                from core.status import transition_status
+
+                transition_status(session, offer.id, "to_approve", "critic", "all checks passed")
                 session.commit()
                 break
 
@@ -165,7 +167,9 @@ def cmd_apply(offer_id: int) -> None:
                 print("  Sending feedback to Writer for retry...")
             else:
                 print("  Max loops reached. Marking as needs_manual.")
-                offer.status = "needs_manual"
+                from core.status import transition_status
+
+                transition_status(session, offer.id, "needs_manual", "critic", "; ".join(critic_result["issues"]))
                 session.commit()
 
         # Show diff summary

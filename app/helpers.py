@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlmodel import Session, select
 
 from core.db import init_db
-from core.models import AgentLog, Offer
+from core.models import AgentLog, Offer, StatusHistory
 
 GENERATED_DIR = Path(__file__).resolve().parent.parent / "data" / "cv" / "generated"
 BASE_CV_PATH = Path(__file__).resolve().parent.parent / "data" / "cv" / "cv_saad_filali.tex"
@@ -132,6 +132,17 @@ def get_pdf_path(offer_id: int, filename: str) -> Path | None:
     return path if path.exists() else None
 
 
+def get_status_history(offer_id: int) -> list[StatusHistory]:
+    session = get_session()
+    history = session.exec(
+        select(StatusHistory)
+        .where(StatusHistory.offer_id == offer_id)
+        .order_by(StatusHistory.created_at)  # type: ignore[union-attr]
+    ).all()
+    session.close()
+    return list(history)
+
+
 def get_cv_tex(offer_id: int) -> str | None:
     path = GENERATED_DIR / str(offer_id) / "cv.tex"
     if not path.exists():
@@ -145,13 +156,14 @@ def get_original_cv_tex() -> str | None:
     return BASE_CV_PATH.read_text(encoding="utf-8")
 
 
-def update_offer_status(offer_id: int, new_status: str) -> None:
+def update_offer_status(
+    offer_id: int, new_status: str, changed_by: str = "human", comment: str | None = None
+) -> None:
+    from core.status import transition_status
+
     session = get_session()
-    offer = session.get(Offer, offer_id)
-    if offer:
-        offer.status = new_status
-        session.add(offer)
-        session.commit()
+    transition_status(session, offer_id, new_status, changed_by, comment)
+    session.commit()
     session.close()
 
 
@@ -216,14 +228,18 @@ def generate_application_package(offer_id: int) -> dict:
             )
 
             if critic_result["pass"]:
-                offer.status = "to_approve"
+                from core.status import transition_status
+
+                transition_status(session, offer.id, "to_approve", "critic", "all checks passed")
                 session.commit()
                 break
 
             if loop < max_loops - 1:
                 critic_feedback = "; ".join(critic_result["issues"])
             else:
-                offer.status = "needs_manual"
+                from core.status import transition_status
+
+                transition_status(session, offer.id, "needs_manual", "critic", "; ".join(critic_result["issues"]))
                 session.commit()
 
         # Save results.json
@@ -246,6 +262,150 @@ def generate_application_package(offer_id: int) -> dict:
         )
 
         return results
+
+
+def _load_results(offer_id: int) -> dict | None:
+    """Load existing results.json for an offer."""
+    path = GENERATED_DIR / str(offer_id) / "results.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_results(offer_id: int, results: dict) -> None:
+    """Write updated results.json for an offer."""
+    out_dir = GENERATED_DIR / str(offer_id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(
+        json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def regenerate_motivation_message(offer_id: int, instruction: str) -> dict:
+    """Re-run only the motivation message writer with a user instruction."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    from core.writer import generate_motivation_message
+
+    offer = get_offer(offer_id)
+    if not offer:
+        return {"error": f"Offer {offer_id} not found"}
+
+    results = _load_results(offer_id)
+    if not results:
+        return {"error": "No application package found. Generate one first."}
+
+    brief = results.get("researcher_brief", "")
+    new_message = generate_motivation_message(offer, brief, instruction)
+
+    results["motivation_message"] = new_message
+    _save_results(offer_id, results)
+    return {"ok": True, "motivation_message": new_message}
+
+
+def regenerate_cv_patches(offer_id: int, instruction: str) -> dict:
+    """Re-run CV patches + recompile PDF with a user instruction."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    from core.latex import compile_offer_cv
+    from core.writer import (
+        SOURCE_CV_PATH,
+        apply_cv_patches,
+        extract_sections,
+        generate_cv_patches,
+    )
+
+    offer = get_offer(offer_id)
+    if not offer:
+        return {"error": f"Offer {offer_id} not found"}
+
+    results = _load_results(offer_id)
+    if not results:
+        return {"error": "No application package found. Generate one first."}
+
+    brief = results.get("researcher_brief", "")
+    source_cv = SOURCE_CV_PATH.read_text(encoding="utf-8")
+    source_sections = extract_sections(source_cv)
+
+    patches = generate_cv_patches(offer, source_sections, brief, instruction)
+    adapted_cv = apply_cv_patches(source_cv, patches)
+    cv_pdf_path = compile_offer_cv(offer.id, adapted_cv)
+
+    results["cv_patches"] = list(patches.keys())
+    results["cv_pdf_path"] = str(cv_pdf_path)
+    _save_results(offer_id, results)
+    return {"ok": True}
+
+
+def regenerate_aptitude_doc(offer_id: int, instruction: str) -> dict:
+    """Re-run aptitude document generation + recompile PDF."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    from core.latex import compile_aptitude_doc
+    from core.writer import generate_aptitude_doc
+
+    offer = get_offer(offer_id)
+    if not offer:
+        return {"error": f"Offer {offer_id} not found"}
+
+    results = _load_results(offer_id)
+    if not results:
+        return {"error": "No application package found. Generate one first."}
+
+    brief = results.get("researcher_brief", "")
+    aptitude_tex = generate_aptitude_doc(offer, brief, instruction)
+    aptitude_pdf_path = compile_aptitude_doc(offer.id, aptitude_tex)
+
+    results["aptitude_pdf_path"] = str(aptitude_pdf_path)
+    _save_results(offer_id, results)
+    return {"ok": True}
+
+
+def regenerate_researcher(offer_id: int) -> dict:
+    """Re-run the researcher to get a fresh brief."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    from core.researcher import research_supervisor
+
+    offer = get_offer(offer_id)
+    if not offer:
+        return {"error": f"Offer {offer_id} not found"}
+
+    results = _load_results(offer_id)
+    if not results:
+        return {"error": "No application package found. Generate one first."}
+
+    research = research_supervisor(offer)
+    results["researcher_brief"] = research["brief"]
+    _save_results(offer_id, results)
+    return {"ok": True, "researcher_brief": research["brief"]}
+
+
+def dispatch_coordinator_action(offer_id: int, coordinator_result: dict) -> dict:
+    """Execute the coordinator's routing decision."""
+    intent = coordinator_result.get("intent", "unknown")
+    instruction = coordinator_result.get("instruction", "")
+
+    dispatch = {
+        "motivation_message": lambda: regenerate_motivation_message(offer_id, instruction),
+        "cv_patches": lambda: regenerate_cv_patches(offer_id, instruction),
+        "aptitude_doc": lambda: regenerate_aptitude_doc(offer_id, instruction),
+        "researcher": lambda: regenerate_researcher(offer_id),
+        "full_regeneration": lambda: generate_application_package(offer_id),
+    }
+
+    handler = dispatch.get(intent)
+    if handler is None:
+        return {"error": f"Unknown intent: {intent}"}
+    return handler()
 
 
 def get_recent_logs(limit: int = 200) -> list[AgentLog]:

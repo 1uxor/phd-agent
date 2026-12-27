@@ -84,12 +84,16 @@ def filter_offers(session: Session) -> dict:
         reason = _apply_rules(offer, today, my_french, my_english, excluded_funding)
 
         if reason:
-            offer.status = "filtered_out"
+            from core.status import transition_status
+
+            transition_status(session, offer.id, "filtered_out", "filter", reason)
             offer.exclusion_reason = reason
             stats["filtered_out"] += 1
             stats["reasons"][reason] = stats["reasons"].get(reason, 0) + 1
         else:
-            offer.status = "eligible"
+            from core.status import transition_status
+
+            transition_status(session, offer.id, "eligible", "filter")
             stats["eligible"] += 1
 
     session.commit()

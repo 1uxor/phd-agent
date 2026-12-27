@@ -16,6 +16,26 @@ from core.models import Offer
 
 MAX_CARDS = 30
 
+_PROGRESS_STEPS = ["new", "eligible", "matched", "to_approve", "approved", "submitted"]
+
+
+def _progress_bar(status: str) -> str:
+    """Return HTML for a thin progress bar based on the offer's current status."""
+    if status in _PROGRESS_STEPS:
+        filled = _PROGRESS_STEPS.index(status) + 1
+    else:
+        filled = 0
+    total = len(_PROGRESS_STEPS)
+    segments = []
+    for i in range(total):
+        color = "#5E6AD2" if i < filled else "#2A2B2D"
+        segments.append(f'<div style="flex:1;height:3px;background:{color};border-radius:1px"></div>')
+    return (
+        f'<div style="display:flex;gap:2px;margin:4px 0 2px 0">'
+        + "".join(segments)
+        + '</div>'
+    )
+
 
 def _score_indicator(score: float | None) -> str:
     """Return color-coded score HTML."""
@@ -51,10 +71,13 @@ def _render_card(offer: Offer) -> None:
 
         # Title
         st.markdown(
-            f'<p style="color:#C1C2C5;font-size:0.85rem;margin:4px 0 2px 0;'
+            f'<p style="color:#C1C2C5;font-size:0.85rem;margin:4px 0 0 0;'
             f'font-weight:500;line-height:1.3">{title}</p>',
             unsafe_allow_html=True,
         )
+
+        # Progress bar
+        st.markdown(_progress_bar(offer.status), unsafe_allow_html=True)
 
         # Metadata
         parts = []
