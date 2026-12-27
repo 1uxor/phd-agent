@@ -2,6 +2,10 @@
 
 PhD Offer Matcher & CV Adapter for doctorat.gouv.fr.
 
+## Pipeline Architecture
+
+![Pipeline Architecture](docs/pipeline.png)
+
 ## Commands
 
 ```bash

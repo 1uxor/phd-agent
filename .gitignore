@@ -31,3 +31,6 @@ data/applications/
 
 # Prompt references
 MEGA_PROMPT_claude_code.md
+
+# Internal docs (not for repo)
+ARCHITECTURE.md
